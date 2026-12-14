@@ -1,9 +1,10 @@
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
 
 from app.core.config import settings
-from app.core.database import init_db
+from app.core.database import async_session_factory, init_db
 from app.core.websocket import ws_manager
 
 from app.api.auth import router as auth_router
@@ -87,7 +88,12 @@ async def websocket_endpoint(websocket: WebSocket, channel: str = "events"):
 
 @app.get("/api/health")
 async def health_check():
-    return {"status": "healthy", "version": settings.VERSION}
+    try:
+        async with async_session_factory() as session:
+            await session.execute(text("SELECT 1"))
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Database unavailable: {exc}") from exc
+    return {"status": "healthy", "database": "connected", "version": settings.VERSION}
 
 import os
 from pathlib import Path
@@ -102,8 +108,10 @@ if FRONTEND_DIST.exists():
 
     @app.get("/{full_path:path}", include_in_schema=False)
     async def serve_spa(full_path: str):
-        candidate = FRONTEND_DIST / full_path
-        if full_path and candidate.is_file():
+        if full_path.startswith("api/") or full_path == "api":
+            raise HTTPException(status_code=404, detail="API endpoint not found")
+        candidate = (FRONTEND_DIST / full_path).resolve()
+        if full_path and candidate.is_file() and FRONTEND_DIST.resolve() in candidate.parents:
             return FileResponse(str(candidate))
         return FileResponse(str(FRONTEND_DIST / "index.html"))
 

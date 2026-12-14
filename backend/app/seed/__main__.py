@@ -17,13 +17,24 @@ from app.models.compliance import ComplianceTest, NetworkTest
 from app.models.system import AuditLog, FirmwareVersion
 
 def seed_all():
-    engine = create_engine(settings.DATABASE_URL_SYNC, echo=False)
+    connect_args = {"timeout": 30} if "sqlite" in settings.DATABASE_URL_SYNC else {}
+    engine = create_engine(settings.DATABASE_URL_SYNC, echo=False, connect_args=connect_args)
     Base.metadata.create_all(engine)
     Session = sessionmaker(bind=engine)
     session = Session()
 
-    if session.query(User).first():
+    try:
+        _seed_records(session)
+    except Exception:
+        session.rollback()
+        raise
+    finally:
         session.close()
+        engine.dispose()
+
+
+def _seed_records(session):
+    if session.query(User).first():
         return
 
     now = datetime.now(timezone.utc)
@@ -271,7 +282,6 @@ def seed_all():
     session.add(fw1)
 
     session.commit()
-    session.close()
 
 if __name__ == "__main__":
     seed_all()

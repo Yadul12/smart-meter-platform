@@ -7,10 +7,21 @@ from typing import List
 BACKEND_DIR = Path(__file__).resolve().parent.parent.parent
 BUNDLED_DB = BACKEND_DIR / "smart_meter.db"
 
+def _ensure_sqlite_parent_dir(url: str) -> None:
+    for prefix in ("sqlite+aiosqlite:///", "sqlite:///"):
+        if url.startswith(prefix):
+            raw_path = url[len(prefix):]
+            if raw_path and raw_path != ":memory:":
+                Path(raw_path).parent.mkdir(parents=True, exist_ok=True)
+            return
+
+
 def _resolve_db_urls():
     env_async = os.getenv("DATABASE_URL")
     env_sync = os.getenv("DATABASE_URL_SYNC")
     if env_async and env_sync:
+        _ensure_sqlite_parent_dir(env_async)
+        _ensure_sqlite_parent_dir(env_sync)
         return env_async, env_sync
 
     # On Vercel or read-only serverless filesystems, copy bundled SQLite DB to /tmp
