@@ -1,3 +1,4 @@
+import json
 import os
 import shutil
 from pathlib import Path
@@ -44,9 +45,23 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24  # 24 hours
     DATABASE_URL: str = _ASYNC_URL
     DATABASE_URL_SYNC: str = _SYNC_URL
-    CORS_ORIGINS: List[str] = ["*"]
+    CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"
     SIMULATION_ENABLED: bool = True
     SIMULATION_TICK_SECONDS: int = 15
+
+    @property
+    def cors_origin_list(self) -> List[str]:
+        raw = (self.CORS_ORIGINS or "").strip()
+        if not raw:
+            return []
+        if raw.startswith("["):
+            try:
+                parsed = json.loads(raw)
+                if isinstance(parsed, list):
+                    return [str(o).strip().rstrip("/") for o in parsed if str(o).strip()]
+            except Exception:
+                pass
+        return [o.strip().rstrip("/") for o in raw.split(",") if o.strip()]
 
     class Config:
         case_sensitive = True
