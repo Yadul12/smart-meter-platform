@@ -6,9 +6,15 @@ export function useWebSocket(channel: string = 'events') {
   const wsRef = useRef<WebSocket | null>(null);
 
   useEffect(() => {
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const host = window.location.host;
-    const wsUrl = `${protocol}//${host}/ws/${channel}`;
+    const explicitWs = (import.meta.env.VITE_WS_BASE_URL || '').replace(/\/$/, '');
+    const apiBase = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
+    let wsBase = explicitWs;
+    if (!wsBase && /^https?:\/\//i.test(apiBase)) {
+      wsBase = apiBase.replace(/\/api$/i, '').replace(/^http/i, 'ws');
+    }
+    const wsUrl = wsBase
+      ? `${wsBase}/ws/${channel}`
+      : `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}/ws/${channel}`;
 
     let ws: WebSocket;
     try {

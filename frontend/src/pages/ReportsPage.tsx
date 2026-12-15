@@ -3,7 +3,7 @@ import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { KPICard } from '@/components/KPICard';
 import { FileText, Download, RefreshCw } from 'lucide-react';
-import api from '@/services/api';
+import api, { API_BASE_URL } from '@/services/api';
 
 export const ReportsPage: React.FC = () => {
   const [audit, setAudit] = useState<any | null>(null);
@@ -31,7 +31,7 @@ export const ReportsPage: React.FC = () => {
   }, []);
 
   const handleExport = () => {
-    window.open('/api/reports/export/csv', '_blank');
+    window.open(`${API_BASE_URL}/reports/export/csv`, '_blank');
   };
 
   return (
